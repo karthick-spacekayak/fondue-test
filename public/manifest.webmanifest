@@ -1,0 +1,19 @@
+{
+  "name": "Fondue",
+  "short_name": "Fondue",
+  "description": "AI-assisted application intake and admin review for intentional dating rooms.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "categories": ["lifestyle", "social", "productivity"],
+  "background_color": "#092517",
+  "theme_color": "#092517",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}

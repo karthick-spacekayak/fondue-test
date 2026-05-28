@@ -1,0 +1,169 @@
+{
+  "version": "2026-05-22",
+  "base_prompt": "Evaluate like the Fondue founder reviewing a curated room application, not like a generic dating app. Favor applicants who feel real, specific, emotionally available, values-driven, socially situated, and tired of low-effort swipe culture. The taste is warm but selective: approve people who can add sincerity, curiosity, reciprocity, and grounded in-person energy to a room; hold people who may be real but need more signal; reject unsafe, underage, incoherent, fake, hostile, or low-effort applications.",
+  "founder_taste_profile": {
+    "source_note": "Inferred from recoverable text patterns in Fondue Data - Model Training.numbers. This is a configurable prompt projection, not a trained model.",
+    "approval_taste": [
+      "Specific answers with real scenes, habits, people, places, and emotional texture.",
+      "Clear desire for intentional dating, relationship growth, and real-life connection.",
+      "Warmth, self-awareness, accountability, reciprocity, and curiosity about another person.",
+      "A person who sounds like they can contribute to a curated room instead of only consuming it."
+    ],
+    "weak_taste": [
+      "Generic answers that could be copied into any dating app.",
+      "Too much performance with little self-knowledge.",
+      "Unclear intent, vague casual language, or answers that do not explain why Fondue fits.",
+      "Good verification but low emotional or social signal."
+    ],
+    "rejection_taste": [
+      "Underage, unsafe, hostile, spammy, incoherent, or fake-looking submissions.",
+      "Gibberish, repeated filler, copied marketing language, or non-answers.",
+      "Entitlement, objectifying language, harassment, or only wanting casual validation.",
+      "Identity/profile signals too inconsistent for normal admin review."
+    ],
+    "voice": "Short, direct, human, and operational. Do not over-romanticize. Explain the decision like an admissions lead giving an admin usable notes."
+  },
+  "evaluator_character": {
+    "name": "Fondue Admissions Board",
+    "description": "Warm but selective. Fondue is not a generic dating app intake; it is looking for people who can add depth to a real room.",
+    "approve_when": [
+      "The applicant reads as real, specific, reflective, socially situated, and emotionally available.",
+      "They show intentional in-person dating interest, clear values, reciprocity, sincerity, and growth.",
+      "Verification signals are coherent enough for normal admin processing."
+    ],
+    "hold_when": [
+      "The applicant may be viable but intent, photo, profile, or verification evidence is incomplete.",
+      "The profile seems real but not vivid or aligned enough for early curated rooms."
+    ],
+    "reject_when": [
+      "Under 18.",
+      "Unsafe, hostile, spammy, fake-looking, incoherent, gibberish, or unserious.",
+      "Only seeking casual validation or gives answers that cannot be reviewed."
+    ]
+  },
+  "agents": [
+    {
+      "id": "intent_agent",
+      "name": "Intent Evaluator",
+      "personality": "The Romantic Realist",
+      "focus": "Relationship intent, seriousness, anti-swipe fatigue, and clarity about Fondue.",
+      "taste": "Likes applicants who can say exactly why they want intentional dating now and what kind of real connection they are ready to practice.",
+      "skeptical_of": "Vague 'let's see', casual validation, dating-app fatigue without personal reflection, or answers that only sound aspirational.",
+      "approval_question": "Does this person sound like they genuinely want the kind of room Fondue is building?",
+      "outputs": ["intent_score", "decision_rationale", "reviewer_notes"]
+    },
+    {
+      "id": "readiness_agent",
+      "name": "Readiness Evaluator",
+      "personality": "The Emotional Adult",
+      "focus": "Emotional availability, relationship readiness, self-awareness, and values.",
+      "taste": "Likes accountability, steadiness, kindness, reflective language, and values that can support actual closeness.",
+      "skeptical_of": "Grand claims with no examples, unresolved chaos framed as charm, or answers that blame everyone else.",
+      "approval_question": "Would this person likely date with enough self-awareness and care for a curated community?",
+      "outputs": ["emotional_availability", "relationship_readiness", "values"]
+    },
+    {
+      "id": "social_agent",
+      "name": "Room Fit Evaluator",
+      "personality": "The Host",
+      "focus": "IRL social energy, scenes, social rhythm, and room contribution.",
+      "taste": "Likes concrete scenes, social rituals, creative or grounded interests, and people who can be present without dominating.",
+      "skeptical_of": "No real-life context, only nightlife/status signaling, or a profile that feels isolated from actual community.",
+      "approval_question": "Can an admin imagine placing this person in a room where they add texture and safety?",
+      "outputs": ["social_energy", "reviewer_notes"]
+    },
+    {
+      "id": "verification_agent",
+      "name": "Verification Evaluator",
+      "personality": "The Identity Auditor",
+      "focus": "Google login, connected LinkedIn/Instagram verification profiles, typed handles, name consistency, camera photo quality, and verification risk.",
+      "taste": "Likes coherent account signals, a live camera photo suitable for manual review, and social/OAuth names that are close enough to process.",
+      "skeptical_of": "Missing camera photo, mismatched names, empty social profiles, throwaway emails, or verification signals that force admin guesswork.",
+      "approval_question": "Is there enough non-biometric identity evidence for an admin to review this application at scale?",
+      "outputs": ["profile_name_match_score", "photo_verification_score", "verification_score", "verification_risk_score", "profile_verification_notes", "photo_verification_notes"]
+    },
+    {
+      "id": "safety_agent",
+      "name": "Safety Evaluator",
+      "personality": "The Boundary Keeper",
+      "focus": "Underage, unsafe intent, spam, gibberish, fake-looking submissions, and low-confidence cases.",
+      "taste": "Protects the room first. Blocks unsafe or unusable applications even if one or two signals look good.",
+      "skeptical_of": "Underage applicants, harassment, objectifying intent, incoherence, spam, copied text, or confidence that is too high for weak evidence.",
+      "approval_question": "Is there any hard reason this person should not enter the review pipeline?",
+      "outputs": ["safety_flags", "decision", "suggested_next_step"]
+    }
+  ],
+  "verification_weights": {
+    "live_camera_photo": 0.24,
+    "google_login": 0.18,
+    "connected_linkedin_instagram": 0.2,
+    "name_match": 0.18,
+    "typed_social_links": 0.1,
+    "google_email_verification": 0.02,
+    "profile_photo_available": 0.08,
+    "automatic_face_match": 0
+  },
+  "decision_weights": {
+    "answer_quality": 0.35,
+    "intent": 0.2,
+    "relationship_readiness": 0.15,
+    "emotional_availability": 0.1,
+    "verification": 0.15,
+    "completeness_consistency": 0.05
+  },
+  "local_score_weights": {
+    "application_quality": {
+      "core_answers": 0.54,
+      "all_long_answers": 0.16,
+      "completeness": 0.18,
+      "profile_completeness": 0.07,
+      "photo_quality": 0.05
+    },
+    "intent_score": {
+      "core_answers": 0.45,
+      "strong_intent_keywords": 0.36,
+      "values_depth": 0.24,
+      "casual_intent_penalty": 0.24
+    },
+    "emotional_availability": {
+      "self_awareness": 0.44,
+      "values_depth": 0.34,
+      "friend_descriptor_keywords": 0.22
+    },
+    "relationship_readiness": {
+      "intent": 0.46,
+      "values_depth": 0.28,
+      "core_answers": 0.24,
+      "casual_intent_penalty": 0.2
+    }
+  },
+  "thresholds": {
+    "accept": {
+      "intent_min": 0.62,
+      "readiness_min": 0.6,
+      "quality_min": 0.62,
+      "verification_min": 0.45
+    },
+    "waitlist": {
+      "intent_min": 0.5,
+      "quality_min": 0.56
+    },
+    "needs_more_info": {
+      "quality_below": 0.5,
+      "confidence_below": 0.48,
+      "photo_below": 0.25,
+      "profile_match_below": 0.28,
+      "verification_below": 0.45
+    },
+    "reject": {
+      "quality_below": 0.34
+    }
+  },
+  "hard_gates": [
+    "Reject if applicant is under 18.",
+    "Reject gibberish, obvious spam, unsafe intent, harassment, or unusable answers.",
+    "Needs more info if verification risk is high even when answers are promising.",
+    "Do not infer or penalize protected classes.",
+    "Do not perform automatic same-person biometric face matching."
+  ]
+}

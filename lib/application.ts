@@ -1,0 +1,32 @@
+import type { ApplicantForm } from "./types";
+
+export const emptyApplicantForm: ApplicantForm = {
+  name: "",
+  email: "",
+  age: "",
+  identity: "",
+  orientation: "",
+  cityState: "",
+  workWonder: "",
+  scenes: [],
+  relationshipStatus: "",
+  datingExperience: "",
+  lookingFor: "",
+  partnerValues: "",
+  friendDescriptors: "",
+  irlSocialActivity: "",
+  referredBy: "",
+  profilePhotoDataUrl: "",
+  profilePhotoFileName: "",
+  photoDataUrl: "",
+  photoFileName: "",
+  instagram: "",
+  linkedin: "",
+  verificationConnections: [],
+  authProvider: "manual",
+  authName: "",
+  authEmail: "",
+  authEmailVerified: false,
+  authPicture: "",
+  consent: false
+};
