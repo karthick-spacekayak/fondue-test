@@ -404,21 +404,41 @@ export default function FondueApp() {
 
   useEffect(() => {
     const supabase = getSupabaseBrowser();
-    supabase?.auth.getSession().then(({ data }) => {
-      const user = data.session?.user;
-      if (!user?.email) return;
+    if (!supabase) return;
 
-      const profile = {
-        provider: "email" as const,
+    const buildProfileFromSupabaseUser = (user: NonNullable<Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"]>["user"]): AuthProfile | null => {
+      if (!user?.email) return null;
+      const providerName = user.app_metadata?.provider === "google" ? "google" : "email";
+      return {
+        provider: providerName,
         providerId: user.id,
-        name: String(user.user_metadata?.name || user.email.split("@")[0] || ""),
+        name: String(user.user_metadata?.name || user.user_metadata?.full_name || user.email.split("@")[0] || ""),
         email: user.email,
-        picture: typeof user.user_metadata?.avatar_url === "string" ? user.user_metadata.avatar_url : undefined,
+        picture:
+          typeof user.user_metadata?.avatar_url === "string"
+            ? user.user_metadata.avatar_url
+            : typeof user.user_metadata?.picture === "string"
+              ? user.user_metadata.picture
+              : undefined,
         emailVerified: Boolean(user.email_confirmed_at)
       };
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      const profile = data.session?.user ? buildProfileFromSupabaseUser(data.session.user) : null;
+      if (!profile) return;
       setAuthProfile(profile);
       setAuthEmail(profile.email);
     });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const profile = session?.user ? buildProfileFromSupabaseUser(session.user) : null;
+      if (!profile) return;
+      setAuthProfile(profile);
+      setAuthEmail(profile.email);
+    });
+
+    const cleanupListener = () => authListener.subscription.unsubscribe();
 
     fetch("/api/auth/me")
       .then((response) => response.json())
@@ -451,6 +471,8 @@ export default function FondueApp() {
       const cleanUrl = `${window.location.pathname}${window.location.hash}`;
       window.history.replaceState({}, "", cleanUrl);
     }
+
+    return cleanupListener;
   }, []);
 
   const selectedApplicant = applicants.find((applicant) => applicant.id === selectedId) ?? applicants[0] ?? null;
@@ -2042,9 +2064,25 @@ function EmailPasswordBox({
         </button>
       </div>
       <div className="auth-divider"><span>or</span></div>
-      <a className="auth-button" href="/api/auth/google/start">
+      <button
+        className="auth-button"
+        type="button"
+        onClick={async () => {
+          const supabase = getSupabaseBrowser();
+          if (!supabase) {
+            window.alert("Google sign-in requires Supabase to be configured.");
+            return;
+          }
+          await supabase.auth.signInWithOAuth({
+            provider: "google",
+            options: {
+              redirectTo: `${window.location.origin}/dashboard`
+            }
+          });
+        }}
+      >
         Continue with Google
-      </a>
+      </button>
       {onSwitchMode && (
         <button className="auth-switch" type="button" onClick={onSwitchMode}>
           {mode === "signup" ? "Already have an account? Log in" : "New to Fondue? Create an account"}

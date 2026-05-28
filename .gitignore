@@ -53,3 +53,5 @@ coverage/
 .cache/
 .parcel-cache/
 .turbo/
+test.json
+*.client_secret*.json
