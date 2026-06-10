@@ -51,16 +51,28 @@ create table if not exists public.applications (
   email text not null,
   name text not null,
   age text,
+  birthday date,
   identity text,
   orientation text,
   city_state text,
   relationship_status text,
+  conflict_style text,
+  referral_code text,
   auth_provider text,
   decision text not null
     check (decision in ('accept', 'reject', 'waitlist', 'needs_more_info')),
   confidence numeric not null default 0 check (confidence >= 0 and confidence <= 1),
   verification_score numeric not null default 0 check (verification_score >= 0 and verification_score <= 1),
   verification_risk_score numeric not null default 1 check (verification_risk_score >= 0 and verification_risk_score <= 1),
+  face_match_score numeric not null default 0 check (face_match_score >= 0 and face_match_score <= 1),
+  face_match_verdict text check (
+    face_match_verdict is null
+    or face_match_verdict in (
+      'same_person', 'likely_same', 'uncertain',
+      'likely_different', 'different_person', 'insufficient_data'
+    )
+  ),
+  face_match_notes text,
   form jsonb not null,
   ai_review jsonb not null,
   psychological_profile jsonb not null default '{}'::jsonb,
@@ -78,13 +90,19 @@ create table if not exists public.applications (
 alter table public.applications
 add column if not exists user_profile_id uuid references public.user_profiles(id) on delete set null,
 add column if not exists age text,
+add column if not exists birthday date,
 add column if not exists identity text,
 add column if not exists orientation text,
 add column if not exists relationship_status text,
+add column if not exists conflict_style text,
+add column if not exists referral_code text,
 add column if not exists psychological_profile jsonb not null default '{}'::jsonb,
 add column if not exists behavioral_profile jsonb not null default '{}'::jsonb,
 add column if not exists profile_photo_path text,
 add column if not exists profile_photo_url text,
+add column if not exists face_match_score numeric not null default 0,
+add column if not exists face_match_verdict text,
+add column if not exists face_match_notes text,
 add column if not exists safety_flags text[] not null default '{}',
 add column if not exists admin_tags text[] not null default '{}';
 
@@ -393,6 +411,9 @@ create index if not exists applications_status_idx on public.applications (statu
 create index if not exists applications_decision_idx on public.applications (decision);
 create index if not exists applications_verification_risk_idx on public.applications (verification_risk_score desc);
 create index if not exists applications_submitted_at_idx on public.applications (submitted_at desc);
+create index if not exists applications_birthday_idx on public.applications (birthday);
+create index if not exists applications_referral_code_idx on public.applications (lower(referral_code));
+create index if not exists applications_face_match_verdict_idx on public.applications (face_match_verdict);
 create index if not exists application_status_events_application_id_idx
   on public.application_status_events (application_id, created_at desc);
 create index if not exists application_admin_notes_application_id_idx

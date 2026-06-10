@@ -2451,6 +2451,55 @@ function AdminLoginGateway({
   );
 }
 
+function validateApplicationStep(step: number, form: ApplicantForm, derivedAge: number | null): string {
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
+
+  switch (step) {
+    case 0:
+      if (!form.name.trim()) return "Add your full name to continue.";
+      if (!isValidPersonName(form.name)) return "Name can only contain letters, spaces, hyphens, or apostrophes.";
+      if (!form.email.trim()) return "Add your email to continue.";
+      if (!emailValid) return "That email doesn't look right.";
+      if (!form.birthday) return "Add your date of birth.";
+      if (derivedAge === null) return "We couldn't read that date of birth.";
+      if (derivedAge < 18) return "Fondue is 18+. We can't move this application forward.";
+      if (!form.identity) return "Pick how you identify.";
+      if (!form.orientation) return "Pick your orientation.";
+      if (!form.cityState) return "Pick your city.";
+      return "";
+    case 1:
+      if (!form.workWonder.trim()) return "Tell us a little about what moves you in work or outside it.";
+      if (form.workWonder.trim().length < 20) return "Add a bit more — one or two sentences is plenty.";
+      if (form.scenes.length === 0) return "Pick at least one scene that feels like yours.";
+      return "";
+    case 2:
+      if (!form.relationshipStatus) return "Pick your relationship status.";
+      if (!form.datingExperience.trim()) return "Tell us how dating has felt — a couple of honest sentences.";
+      if (form.datingExperience.trim().length < 20) return "A little more, please — one or two real sentences.";
+      return "";
+    case 3:
+      if (!form.lookingFor) return "Pick what you're looking for through Fondue.";
+      if (!form.partnerValues.trim()) return "Name a few values you'd want in someone close to you.";
+      if (form.partnerValues.trim().length < 10) return "Add a couple more words — even three is fine.";
+      return "";
+    case 4:
+      if (!form.friendDescriptors.trim()) return "Tell us how your friends would describe you.";
+      if (form.friendDescriptors.trim().length < 10) return "Add a couple more words.";
+      if (!form.irlSocialActivity) return "Pick how socially active you usually are.";
+      if (!form.conflictStyle) return "Pick how you usually handle disagreement.";
+      return "";
+    case 5:
+      if (!form.profilePhotoDataUrl && !form.authPicture) return "Upload a profile photo (or connect Google to use that one).";
+      if (!form.photoDataUrl) return "Take a live camera photo so admin can run a quick consistency check.";
+      return "";
+    case 6:
+      if (!form.consent) return "Tick the consent box to submit your application.";
+      return "";
+    default:
+      return "";
+  }
+}
+
 const questionSteps = [
   {
     title: "First, who are you?",
@@ -2509,6 +2558,8 @@ function ApplicationAssistant({
 }) {
   const isLastStep = step === questionSteps.length - 1;
   const derivedAge = computeAgeFromBirthday(form.birthday);
+  const stepError = validateApplicationStep(step, form, derivedAge);
+  const stepValid = stepError === "";
   const canSubmit =
     form.consent &&
     isValidPersonName(form.name) &&
@@ -2551,7 +2602,7 @@ function ApplicationAssistant({
               Back
             </button>
             {!isLastStep && (
-              <button className="primary-button" onClick={onNext} disabled={isSubmitting}>
+              <button className="primary-button" onClick={onNext} disabled={isSubmitting || !stepValid}>
                 Continue
               </button>
             )}
@@ -2561,6 +2612,7 @@ function ApplicationAssistant({
               </button>
             )}
           </div>
+          {stepError && <p className="form-error">{stepError}</p>}
           {submitError && <p className="form-error">{submitError}</p>}
         </div>
       </div>
