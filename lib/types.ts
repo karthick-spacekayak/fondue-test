@@ -35,6 +35,7 @@ export type AuthProfile = {
 export type ApplicantForm = {
   name: string;
   email: string;
+  birthday: string;
   age: string;
   identity: string;
   orientation: string;
@@ -47,7 +48,9 @@ export type ApplicantForm = {
   partnerValues: string;
   friendDescriptors: string;
   irlSocialActivity: string;
+  conflictStyle: string;
   referredBy: string;
+  referralCode: string;
   profilePhotoDataUrl: string;
   profilePhotoFileName: string;
   photoDataUrl: string;

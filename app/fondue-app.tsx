@@ -2,7 +2,13 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { emptyApplicantForm } from "@/lib/application";
+import {
+  computeAgeFromBirthday,
+  emptyApplicantForm,
+  isValidPersonName,
+  maxBirthdayForAge,
+  minBirthdayForAge
+} from "@/lib/application";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
 import type {
   AIReview,
@@ -195,7 +201,27 @@ const sceneOptions = [
 const identityOptions = ["Woman", "Man", "Non-binary", "Prefer to self-describe"];
 const orientationOptions = ["Straight", "Gay", "Lesbian", "Bisexual", "Queer", "Prefer to self-describe"];
 const cityOptions = ["Bengaluru", "Mumbai", "Delhi NCR", "Hyderabad", "Pune", "Chennai", "Goa", "Other"];
-const relationshipStatusOptions = ["Single", "Recently single", "Divorced", "Separated", "Exploring intentionally"];
+const relationshipStatusOptions = ["Single", "Recently single", "Divorced", "Separated"];
+const lookingForOptions = [
+  "A long, slow partnership",
+  "Meaningful dating, intentional pace",
+  "Someone to grow with over time",
+  "Real friendship that might become more",
+  "Open to where it goes, no rush",
+  "Still figuring it out"
+];
+const socialActivityOptions = [
+  "Quiet — one or two evenings a month",
+  "Considered — one evening a week",
+  "Engaged — two or three evenings a week",
+  "Often out — most weeknights or weekends",
+  "Social anchor — I host things often"
+];
+const conflictStyleOptions = [
+  "Avoidant — I tend to step back and process before engaging",
+  "Expressive — I name what I feel and want to talk it through",
+  "Balanced — I can pause when needed and speak up when it matters"
+];
 
 type View =
   | "landing"
@@ -513,6 +539,21 @@ export default function FondueApp() {
   }
 
   async function submitApplication() {
+    if (!isValidPersonName(form.name)) {
+      setSubmitError("Use only letters, spaces, hyphens, or apostrophes in your name.");
+      return;
+    }
+
+    const derivedAge = computeAgeFromBirthday(form.birthday);
+    if (derivedAge === null) {
+      setSubmitError("Please enter your date of birth.");
+      return;
+    }
+    if (derivedAge < 18) {
+      setSubmitError("Fondue is 18+. We cannot move this application forward.");
+      return;
+    }
+
     const existing = applicantForEmail(form.email || authProfile?.email || "");
     if (existing) {
       setLastApplicantId(existing.id);
@@ -1098,7 +1139,10 @@ export default function FondueApp() {
 
     const { data, error } = await supabase.auth.signInWithPassword({ email, password: authPassword });
     if (error || !data.user?.email) {
-      setLoginMessage(error?.message || "Email login failed.");
+      const message = error?.message?.toLowerCase().includes("invalid")
+        ? "No account found for that email. If you're new to Fondue, use Create an account to apply."
+        : error?.message || "Login failed.";
+      setLoginMessage(message);
       return;
     }
 
@@ -1883,7 +1927,7 @@ function LoginGateway({
         <p>
           {authProfile
             ? "Pick up where you left off — check status, explore past rooms, or continue your application."
-            : "Sign in with the email you applied with."}
+            : "Login is for returning Fondue applicants. New here? Use Create an account to apply."}
         </p>
       </div>
 
@@ -1899,7 +1943,7 @@ function LoginGateway({
               </div>
               {applicant ? (
                 <>
-                  <StatusPill status={applicant.status} />
+                  <StatusPill status={userFacingStatus(applicant.status)} />
                   <h3 className="auth-status-title">{applicantStatusTitle(applicant.status)}</h3>
                   <p>{applicantStatusCopy(applicant.status)}</p>
                   <div className="hero-actions login-actions">
@@ -1980,7 +2024,7 @@ function SignupGateway({
       <div className="section-heading">
         <p className="eyebrow">Create account</p>
         <h2>Start a new Fondue application.</h2>
-        <p>Create your account, then we will take you straight into the application.</p>
+        <p>To apply, you need a Fondue account. Create yours below and we&apos;ll take you straight into the application.</p>
       </div>
 
       <div className="auth-card-wrap">
@@ -2464,11 +2508,13 @@ function ApplicationAssistant({
   onUpdate: (patch: Partial<ApplicantForm>) => void;
 }) {
   const isLastStep = step === questionSteps.length - 1;
+  const derivedAge = computeAgeFromBirthday(form.birthday);
   const canSubmit =
     form.consent &&
-    form.name.trim() &&
+    isValidPersonName(form.name) &&
     form.email.trim() &&
-    form.age.trim() &&
+    derivedAge !== null &&
+    derivedAge >= 18 &&
     form.datingExperience.trim() &&
     form.lookingFor.trim() &&
     form.partnerValues.trim() &&
@@ -2523,11 +2569,53 @@ function ApplicationAssistant({
 }
 
 function IdentityStep({ form, onUpdate }: StepProps) {
+  const nameInvalid = form.name.trim().length > 0 && !isValidPersonName(form.name);
+  const derivedAge = computeAgeFromBirthday(form.birthday);
+  const ageTooYoung = derivedAge !== null && derivedAge < 18;
+  const maxBirthday = maxBirthdayForAge(18);
+  const minBirthday = minBirthdayForAge(99);
+
+  function setBirthday(birthday: string) {
+    const age = computeAgeFromBirthday(birthday);
+    onUpdate({ birthday, age: age !== null ? String(age) : "" });
+  }
+
+  function setName(value: string) {
+    onUpdate({ name: value });
+  }
+
   return (
     <div className="field-grid two-column">
-      <Field label="Full name" value={form.name} onChange={(name) => onUpdate({ name })} />
+      <label>
+        <span>Full name</span>
+        <input
+          type="text"
+          value={form.name}
+          onChange={(event) => setName(event.target.value)}
+          aria-invalid={nameInvalid}
+        />
+        {nameInvalid && (
+          <small className="field-error">Use letters, spaces, hyphens, or apostrophes only.</small>
+        )}
+      </label>
       <Field label="Email" type="email" value={form.email} onChange={(email) => onUpdate({ email })} />
-      <Field label="Age" type="number" value={form.age} onChange={(age) => onUpdate({ age })} />
+      <label>
+        <span>Date of birth</span>
+        <input
+          type="date"
+          value={form.birthday}
+          min={minBirthday}
+          max={maxBirthday}
+          onChange={(event) => setBirthday(event.target.value)}
+          aria-invalid={ageTooYoung}
+        />
+        {form.birthday && derivedAge !== null && !ageTooYoung && (
+          <small className="field-hint">You are {derivedAge}.</small>
+        )}
+        {ageTooYoung && (
+          <small className="field-error">Fondue is 18+. You won&apos;t be able to submit this application.</small>
+        )}
+      </label>
       <SelectField label="How do you identify?" options={identityOptions} value={form.identity} onChange={(identity) => onUpdate({ identity })} />
       <SelectField label="Orientation" options={orientationOptions} value={form.orientation} onChange={(orientation) => onUpdate({ orientation })} />
       <SelectField label="City" options={cityOptions} value={form.cityState} onChange={(cityState) => onUpdate({ cityState })} />
@@ -2589,8 +2677,9 @@ function DatingStep({ form, onUpdate }: StepProps) {
 function IntentStep({ form, onUpdate }: StepProps) {
   return (
     <div className="field-grid">
-      <Textarea
+      <SelectField
         label="What are you looking for through Fondue?"
+        options={lookingForOptions}
         value={form.lookingFor}
         onChange={(lookingFor) => onUpdate({ lookingFor })}
       />
@@ -2611,10 +2700,17 @@ function ValuesStep({ form, onUpdate }: StepProps) {
         value={form.friendDescriptors}
         onChange={(friendDescriptors) => onUpdate({ friendDescriptors })}
       />
-      <Textarea
+      <SelectField
         label="How socially active are you IRL?"
+        options={socialActivityOptions}
         value={form.irlSocialActivity}
         onChange={(irlSocialActivity) => onUpdate({ irlSocialActivity })}
+      />
+      <SelectField
+        label="How do you usually handle disagreement?"
+        options={conflictStyleOptions}
+        value={form.conflictStyle}
+        onChange={(conflictStyle) => onUpdate({ conflictStyle })}
       />
     </div>
   );
@@ -2777,7 +2873,20 @@ function VerificationStep({
       {photoError && <p className="form-error">{photoError}</p>}
       <Field label="Instagram handle or URL, if you did not connect" value={form.instagram} onChange={(instagram) => onUpdate({ instagram })} />
       <Field label="LinkedIn profile URL, if you did not connect" value={form.linkedin} onChange={(linkedin) => onUpdate({ linkedin })} />
-      <Field label="Who nudged you toward Fondue?" value={form.referredBy} onChange={(referredBy) => onUpdate({ referredBy })} />
+      <Field label="Who nudged you toward Fondue? (their name)" value={form.referredBy} onChange={(referredBy) => onUpdate({ referredBy })} />
+      <label>
+        <span>Referral code (optional)</span>
+        <input
+          type="text"
+          value={form.referralCode}
+          onChange={(event) => onUpdate({ referralCode: event.target.value.trim().toUpperCase() })}
+          placeholder="e.g. FONDUE-ABC123"
+        />
+        <small className="field-hint">
+          If a current Fondue member shared a referral code with you, paste it here — applications referred by the
+          community are read more warmly.
+        </small>
+      </label>
     </div>
   );
 }
@@ -2825,7 +2934,7 @@ function ApplicantSummary({
       </div>
       <div className="summary-grid">
         <div className="result-panel">
-          <StatusPill status={applicant.status} />
+          <StatusPill status={userFacingStatus(applicant.status)} />
           <h3>{applicantStatusTitle(applicant.status)}</h3>
           <p>{applicantStatusCopy(applicant.status)}</p>
           <div className="applicant-receipt">
@@ -2866,7 +2975,7 @@ function AlreadyAppliedGate({ applicant, onEvents }: { applicant: ApplicantRecor
       </div>
       <div className="summary-grid">
         <div className="result-panel">
-          <StatusPill status={applicant.status} />
+          <StatusPill status={userFacingStatus(applicant.status)} />
           <h3>{applicantStatusTitle(applicant.status)}</h3>
           <p>{applicantStatusCopy(applicant.status)}</p>
         </div>
@@ -3050,6 +3159,96 @@ function EventCard({
   );
 }
 
+function DashboardNeedsMoreInfo({
+  applicant,
+  greetingName,
+  onApply
+}: {
+  applicant: ApplicantRecord;
+  greetingName: string;
+  onApply: () => void;
+}) {
+  const reviewerNotes = applicant.ai.reviewer_notes ?? [];
+
+  return (
+    <section className="summary-section dashboard-section">
+      <div className="section-heading">
+        <p className="eyebrow">Hi {greetingName}</p>
+        <h2>{applicantStatusTitle(applicant.status)}</h2>
+        <p>{applicantStatusCopy(applicant.status)}</p>
+      </div>
+
+      <div className="dashboard-grid">
+        <div className="dashboard-card dashboard-card-wide">
+          <p className="eyebrow">Update your application</p>
+          <h3>Take another pass at a few answers.</h3>
+          <p className="card-explainer">
+            We can&apos;t move forward yet because parts of the application read a little thin. Take five minutes to
+            update what feels right, and we&apos;ll put you back in the queue.
+          </p>
+          {reviewerNotes.length > 0 && (
+            <div className="needs-info-notes">
+              <strong>What to look at:</strong>
+              <ul>
+                {reviewerNotes.slice(0, 4).map((note) => (
+                  <li key={note}>{note}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div className="hero-actions login-actions">
+            <button className="primary-button" onClick={onApply} type="button">
+              Update Application
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function DashboardQuietHold({
+  applicant,
+  greetingName,
+  onExplore,
+  onProfile
+}: {
+  applicant: ApplicantRecord;
+  greetingName: string;
+  onExplore: () => void;
+  onProfile: () => void;
+}) {
+  return (
+    <section className="summary-section dashboard-section">
+      <div className="section-heading">
+        <p className="eyebrow">Hi {greetingName}</p>
+        <h2>{applicantStatusTitle(applicant.status)}</h2>
+        <p>{applicantStatusCopy(applicant.status)}</p>
+      </div>
+
+      <div className="dashboard-grid">
+        <div className="dashboard-card dashboard-card-wide">
+          <p className="eyebrow">Application</p>
+          <StatusPill status={userFacingStatus(applicant.status)} />
+          <h3>While you wait.</h3>
+          <p className="card-explainer">
+            Fondue rooms open in waves, and the team revisits the queue every cycle. There is nothing to do right now —
+            you&apos;ll hear from us if a room opens that feels like yours.
+          </p>
+          <div className="hero-actions login-actions">
+            <button className="secondary-button" onClick={onExplore} type="button">
+              Browse past rooms
+            </button>
+            <button className="secondary-button" onClick={onProfile} type="button">
+              Open Profile
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Dashboard({
   applicant,
   events,
@@ -3097,6 +3296,39 @@ function Dashboard({
     );
   }
 
+  // Signed in but never applied — show a single focused "complete your application" panel,
+  // not the full event dashboard with empty cards.
+  if (!applicant) {
+    const greetingName = profile.name?.split(" ")[0] || profile.email.split("@")[0] || "there";
+    return (
+      <section className="summary-section dashboard-section">
+        <div className="section-heading">
+          <p className="eyebrow">Welcome, {greetingName}</p>
+          <h2>Your account is ready. Now complete your application.</h2>
+          <p>
+            Fondue rooms open only after the application is read by the team. There is nothing else to do here
+            until that is in.
+          </p>
+        </div>
+        <div className="dashboard-grid">
+          <div className="dashboard-card dashboard-card-wide">
+            <p className="eyebrow">Application</p>
+            <h3>Take the short application.</h3>
+            <p className="card-explainer">
+              About five minutes. Honest answers beat polished ones. We&apos;ll come back with a status as soon as
+              the team has read it.
+            </p>
+            <div className="hero-actions login-actions">
+              <button className="primary-button" onClick={onApply} type="button">
+                Start Application
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   const normalizedEmail = profile.email.trim().toLowerCase();
   const myEvents = events.filter((event) =>
     event.attendees.some((attendee) => attendee.attendeeEmail.toLowerCase() === normalizedEmail)
@@ -3121,6 +3353,28 @@ function Dashboard({
     }
   }, [unreadCount, profile.email, onMarkRead]);
 
+  // Branch by status. Non-accepted users see a focused status panel, not the full room dashboard.
+  if (applicant && applicant.status === "needs_more_info") {
+    return (
+      <DashboardNeedsMoreInfo
+        applicant={applicant}
+        greetingName={greetingName}
+        onApply={onApply}
+      />
+    );
+  }
+
+  if (applicant && (applicant.status === "applied" || applicant.status === "waitlisted" || applicant.status === "rejected")) {
+    return (
+      <DashboardQuietHold
+        applicant={applicant}
+        greetingName={greetingName}
+        onExplore={onExplore}
+        onProfile={onProfile}
+      />
+    );
+  }
+
   return (
     <section className="summary-section dashboard-section">
       <div className="section-heading">
@@ -3134,7 +3388,7 @@ function Dashboard({
           <p className="eyebrow">Application</p>
           {applicant ? (
             <>
-              <StatusPill status={applicant.status} />
+              <StatusPill status={userFacingStatus(applicant.status)} />
               <h3>{applicantStatusTitle(applicant.status)}</h3>
               <p>{applicantStatusCopy(applicant.status)}</p>
               <div className="hero-actions login-actions">
@@ -4623,7 +4877,9 @@ function ApplicationAnswers({ applicant }: { applicant: ApplicantRecord }) {
     ["Values", form.partnerValues],
     ["Friend descriptors", form.friendDescriptors],
     ["IRL rhythm", form.irlSocialActivity],
+    ["Conflict style", form.conflictStyle],
     ["Referred by", form.referredBy],
+    ["Referral code", form.referralCode],
     ["Profile photo", form.profilePhotoFileName || (form.profilePhotoDataUrl ? "Uploaded" : "")],
     ["Live camera photo", form.photoFileName || (form.photoDataUrl ? "Captured" : "")],
     ["Instagram", form.instagram],
@@ -4958,28 +5214,36 @@ function StatusPill({ status }: { status: ApplicationStatus }) {
   return <span className={`status-pill ${status}`}>{status.replaceAll("_", " ")}</span>;
 }
 
+// User-facing status mapping. Internal "rejected" is shown as "waitlisted" to applicants —
+// admin sees the real status, applicant sees the kind one. Only "needs_more_info" surfaces as itself
+// because the applicant has to do something.
+function userFacingStatus(status: ApplicationStatus): ApplicationStatus {
+  if (status === "rejected") return "waitlisted";
+  return status;
+}
+
 function applicantStatusTitle(status: ApplicationStatus) {
   const titles: Record<ApplicationStatus, string> = {
     applied: "Your application is under review.",
-    accepted: "You have been accepted.",
-    rejected: "Fondue is not moving forward right now.",
+    accepted: "You're in.",
+    rejected: "You are on the waitlist.",
     waitlisted: "You are on the waitlist.",
-    needs_more_info: "Fondue needs more information."
+    needs_more_info: "We need a little more from you."
   };
 
-  return titles[status];
+  return titles[userFacingStatus(status)];
 }
 
 function applicantStatusCopy(status: ApplicationStatus) {
   const copy: Record<ApplicationStatus, string> = {
-    applied: "The team can now review your application and verification signals.",
-    accepted: "The team can invite you into a curated Fondue experience when a relevant room opens.",
-    rejected: "This MVP only shows the status outcome. Detailed review signals stay internal.",
-    waitlisted: "The team may revisit your application when a stronger room fit becomes available.",
-    needs_more_info: "The team may ask for additional context before making a final call."
+    applied: "The team is reading your application. Quiet review takes a few days.",
+    accepted: "Fondue can now invite you into a room when one fits.",
+    rejected: "The team will revisit your application when a stronger room fit becomes available.",
+    waitlisted: "The team will revisit your application when a stronger room fit becomes available.",
+    needs_more_info: "Your application is in review, but a few answers need a second pass before we can move forward. Update them when you have a moment."
   };
 
-  return copy[status];
+  return copy[userFacingStatus(status)];
 }
 
 function formatDate(value: string) {

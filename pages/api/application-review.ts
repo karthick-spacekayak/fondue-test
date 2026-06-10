@@ -224,6 +224,14 @@ const faceMatchVerdicts: FaceMatchVerdict[] = [
   "insufficient_data"
 ];
 
+const REFERRAL_BONUS = 0.08;
+const REFERRAL_CODE_PATTERN = /^[A-Z0-9-]{6,32}$/;
+
+function hasValidReferralCode(form: ApplicantForm): boolean {
+  const code = form.referralCode?.trim().toUpperCase() ?? "";
+  return REFERRAL_CODE_PATTERN.test(code);
+}
+
 function normalizeReview(raw: Partial<AIReview>, form: ApplicantForm): AIReview {
   const rubric = evaluateApplication(form);
   const socialEnergy = enumValue<SocialEnergy>(raw.social_energy, ["introvert", "balanced", "extrovert"], rubric.socialEnergy);
@@ -247,10 +255,19 @@ function normalizeReview(raw: Partial<AIReview>, form: ApplicantForm): AIReview 
 
   const verification = buildVerificationScore(form, profileScore, photoScore, faceScore, faceVerdict);
   const faceFlags = buildFaceMatchFlags(faceVerdict, hasBothPhotos);
+
+  const referralValid = hasValidReferralCode(form);
+  const referralBonus = referralValid ? REFERRAL_BONUS : 0;
+  const referralNote = referralValid
+    ? `Referred via community code "${form.referralCode.trim().toUpperCase()}" — bonus applied.`
+    : "";
+
   const combinedFlags = Array.from(new Set([...safetyFlags, ...faceFlags]));
+  const reviewerNotes = buildReviewerNotes(raw.reviewer_notes, decision, rubric);
+  if (referralNote) reviewerNotes.unshift(referralNote);
 
   return {
-    intent_score: guardedScore(raw.intent_score, rubric.intentScore),
+    intent_score: roundScore(Math.min(1, guardedScore(raw.intent_score, rubric.intentScore) + referralBonus)),
     emotional_availability: guardedScore(raw.emotional_availability, rubric.emotionalAvailability),
     relationship_readiness: guardedScore(raw.relationship_readiness, rubric.relationshipReadiness),
     application_quality: rubric.applicationQuality,
@@ -260,8 +277,8 @@ function normalizeReview(raw: Partial<AIReview>, form: ApplicantForm): AIReview 
     face_match_score: faceScore,
     face_match_verdict: faceVerdict,
     face_match_notes: faceNotes,
-    verification_score: verification.score,
-    verification_risk_score: verification.risk,
+    verification_score: roundScore(Math.min(1, verification.score + referralBonus * 0.5)),
+    verification_risk_score: roundScore(Math.max(0, verification.risk - referralBonus * 0.5)),
     values: deriveValues(raw.values, form),
     decision,
     confidence,
@@ -275,7 +292,7 @@ function normalizeReview(raw: Partial<AIReview>, form: ApplicantForm): AIReview 
     verification_weightage: verification.weightage,
     decision_weightage: buildDecisionWeightage(rubric, verification.score),
     safety_flags: combinedFlags,
-    reviewer_notes: buildReviewerNotes(raw.reviewer_notes, decision, rubric)
+    reviewer_notes: reviewerNotes
   };
 }
 

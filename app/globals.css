@@ -1397,6 +1397,47 @@ button:disabled {
   margin: -4px 0 4px;
 }
 
+.field-hint {
+  color: var(--muted);
+  display: block;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.field-error {
+  color: #ffb3a8;
+  display: block;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+input[aria-invalid="true"] {
+  border-color: rgba(187, 111, 101, 0.6);
+}
+
+.needs-info-notes {
+  background: rgba(247, 241, 231, 0.05);
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+}
+
+.needs-info-notes strong {
+  color: var(--gold);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.needs-info-notes ul {
+  color: var(--ivory-soft);
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 0;
+  padding-left: 18px;
+}
+
 .dashboard-invite-card {
   background: rgba(214, 168, 94, 0.08);
   border: 1px solid rgba(214, 168, 94, 0.45);
